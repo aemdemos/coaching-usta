@@ -159,7 +159,7 @@ var CustomImportScript = (() => {
   // tools/importer/import-landing-page-v1.js
   var TEMPLATE = "landing-page";
   var BASE = "https://www.ustacoaching.com";
-  var PAGE_THEMES = { "/home/courses": "course-catalog", "/home/news": "news-listing", "/home/news/search-results": "news-search", "/maintenance-page": "maintenance", "/home/about": "about" };
+  var PAGE_THEMES = { "/home/courses": "course-catalog", "/home/news": "news-listing", "/home/news/search-results": "news-search", "/maintenance-page": "maintenance", "/home/about": "about", "/home/membership-benefits/coaching-membership-terms-and-conditions": "terms" };
   var themeOf = (pagePath) => PAGE_THEMES[pagePath.replace(/^\/(en|es)(?=\/)/, "")] || "";
   var IMAGE_PAIR_THEMES = ["course-catalog"];
   var el = (document, tag, html) => {
@@ -239,7 +239,7 @@ var CustomImportScript = (() => {
     return m ? Number(m[1]) : 0;
   };
   var isUstaSans = (c) => /text--font-family--usta-sans/.test(c.className || "");
-  function textEls(c, document, { headingLevel, plain } = {}) {
+  function textEls(c, document, { headingLevel, plain, titleIntro } = {}) {
     const cmp = c.querySelector(".cmp-text") || c;
     const out = [];
     const size = fontSize(c);
@@ -336,6 +336,14 @@ var CustomImportScript = (() => {
     const style = { 24: "lead", 18: "subhead" }[size];
     if (style && !plain && !isUstaSans(c) && !headingLevel && out.length && out.every((k) => k.tagName === "P")) {
       const opts = [style, .../cmp-text--alignment-center/.test(c.className) ? ["center"] : []];
+      if (titleIntro && /text--font-family--graphic-semibold/.test(c.className)) {
+        out.forEach((k) => {
+          if (!k.textContent.replace(/\u200b/g, "").trim()) return;
+          const b = el(document, "strong");
+          b.append(...k.childNodes);
+          k.append(b);
+        });
+      }
       return [block(document, `Text Style (${opts.join(", ")})`, [[out]])];
     }
     return out;
@@ -426,6 +434,12 @@ var CustomImportScript = (() => {
     walk(s);
     return out;
   };
+  var quoteCards = (s) => {
+    const full = [...s.querySelectorAll(".container--inner-full-height")].filter((c) => c.querySelector("i, em"));
+    if (full.length >= 2) return full;
+    return [...s.querySelectorAll(".container--border--gray")].filter((c) => c.querySelector("i, em") && !c.querySelector(".container--border--gray"));
+  };
+  var FORMSTACK_SHEETS = { flag_coach_profile: "/forms/flag-form.json" };
   var isPackageTier = (c) => isContainer(c) && /container--border--white/.test(c.className) && components(c).some((t) => isText(t) && fontSize(t) === 56) && components(c).some(isButton);
   var PACKAGE_ACCENTS = { "#0373F3": "blue", "#CFFF05": "lime", "#A4EE90": "green" };
   var isStat = (c) => isContainer(c) && components(c).filter((t) => isText(t) && norm(t.textContent)).length === 2 && isUstaSans(components(c).find(isText)) && !components(c).some((t) => isImage(t) || isButton(t));
@@ -456,6 +470,82 @@ var CustomImportScript = (() => {
     return p;
   };
   var slugOf = (t) => norm(t).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  var COURSES_URL = "/en/home/courses";
+  var imgOf = (document, src) => {
+    if (!src) return null;
+    const img = el(document, "img");
+    img.src = src.currentSrc || src.getAttribute("src") || src.getAttribute("data-src") || "";
+    img.alt = src.getAttribute("alt") || "";
+    return img;
+  };
+  var pWrap = (document, node) => {
+    const p = el(document, "p");
+    p.append(node);
+    return p;
+  };
+  var parasOf = (document, root) => (root ? [...root.querySelectorAll("p")] : []).filter((p) => norm(p.textContent)).map((p) => {
+    const q = el(document, "p");
+    q.innerHTML = p.innerHTML.replace(/&nbsp;/g, " ");
+    q.querySelectorAll("u").forEach((u) => u.replaceWith(...u.childNodes));
+    return q;
+  });
+  function courseRow(c, document, fmt) {
+    const t = (sel) => norm((c.querySelector(sel) || {}).textContent);
+    const count = t(".v-course__eyebrow");
+    const title = t(".v-course__name");
+    const badge = imgOf(document, c.querySelector(".v-course__badge img"));
+    const desc = parasOf(document, c.querySelector(".v-course__additional-content .v-course__description") || c.querySelector(".v-course__description"));
+    const mods = [...c.querySelectorAll(".v-course__module-text")].map((m) => norm(m.textContent)).filter(Boolean);
+    const list = el(document, fmt === "pathway" ? "ul" : "ol");
+    mods.forEach((m) => {
+      const li = el(document, "li");
+      li.textContent = m;
+      list.append(li);
+    });
+    const tail = mods.length ? [list] : [];
+    if (fmt === "pathway") {
+      const h3 = el(document, "h3");
+      h3.textContent = title;
+      return [[badge || ""], [...count ? [para(document, count)] : [], h3, ...desc, ...tail]];
+    }
+    return [[para(document, count ? `${title} \u2014 ${count}` : title)], [...badge ? [pWrap(document, badge)] : [], ...desc, ...tail]];
+  }
+  function footerRow(scope, document) {
+    const btn = [...scope.querySelectorAll(".v-course-list button, .v-course-list a")].find((b) => /^View /i.test(norm(b.textContent)));
+    if (!btn) return null;
+    const a = el(document, "a");
+    a.href = btn.getAttribute("href") || COURSES_URL;
+    a.textContent = norm(btn.textContent);
+    return [[a]];
+  }
+  function certificationBlock(acc, document) {
+    const grid = [...acc.querySelectorAll(".aem-course-list")].some((l) => !/courses--full-width/.test(l.className));
+    const fmt = grid ? "pathway" : "timeline";
+    const logo = imgOf(document, acc.querySelector(".v-classification-accordion-content__image img"));
+    const intro = parasOf(document, acc.querySelector(".v-classification-accordion-content__description"));
+    const meta = [...acc.querySelectorAll(".v-classification-accordion-content__info .text")].map((t) => parasOf(document, t)).filter((ps) => ps.length);
+    const rows = [];
+    if (fmt === "pathway") {
+      rows.push([[logo || ""], intro]);
+      if (meta.length) rows.push(meta.map((ps) => ps));
+    } else {
+      const head = [...logo ? [pWrap(document, logo)] : [], ...intro];
+      meta.forEach(([label, ...values]) => {
+        const h4 = el(document, "h4");
+        h4.innerHTML = label.innerHTML;
+        head.push(h4, ...values);
+      });
+      rows.push([head]);
+    }
+    const area = acc.querySelector(".v-classification-accordion__modules") || acc;
+    [...area.querySelectorAll(".text, .aem-course-list")].filter((n) => !n.closest(".v-course")).forEach((n) => {
+      if (n.classList.contains("aem-course-list")) n.querySelectorAll(".v-course").forEach((c) => rows.push(courseRow(c, document, fmt)));
+      else if (fmt === "pathway" && norm(n.textContent)) rows.push([parasOf(document, n)]);
+    });
+    const foot = footerRow(acc, document);
+    if (foot) rows.push(foot);
+    return block(document, `Accordion (${fmt})`, rows);
+  }
   var isPromoCard = (c) => isContainer(c) && /container--border--white/.test(c.className) && deep(c).some(isButton) && deep(c).filter(isText).length >= 2 && !deep(c).some(isImage);
   function promoBlock(cards, document, pagePath) {
     const rows = cards.map((card) => {
@@ -532,6 +622,12 @@ var CustomImportScript = (() => {
     }
     return out;
   }
+  var heading80 = (s, pagePath) => {
+    if (themeOf(pagePath)) return false;
+    const t = comps(s).filter((c) => isText(c) && norm(c.textContent));
+    const i = t.findIndex((c) => !!c.querySelector("h1") && fontSize(c) === 80);
+    return i >= 0 && !!t[i + 1] && !t[i + 1].querySelector("h1, h2, h3") && centredSpan(t[i + 1]) > 0;
+  };
   function centredSpan(c) {
     const n = Number(((c.className || "").match(/aem-GridColumn--default--(\d+)\b/) || [])[1]);
     const off = Number(((c.className || "").match(/aem-GridColumn--offset--default--(\d+)\b/) || [])[1]);
@@ -540,6 +636,17 @@ var CustomImportScript = (() => {
   function emitSection(s, { document, pagePath }) {
     const out = [];
     const lead = [];
+    if (heading80(s, pagePath)) {
+      const t = comps(s).filter((c) => isText(c) && norm(c.textContent));
+      const i = t.findIndex((c) => !!c.querySelector("h1") && fontSize(c) === 80);
+      const [title, intro] = [t[i], t[i + 1]];
+      const titleNodes = textEls(title, document);
+      title.remove();
+      const introNodes = textEls(intro, document, { titleIntro: true });
+      intro.remove();
+      out.push({ name: "heading", nodes: titleNodes, styles: ["center", "narrow-12", "heading-80"] });
+      out.push({ name: "heading", nodes: introNodes, styles: ["center", `narrow-${centredSpan(intro)}`] });
+    }
     let wrap = s;
     let padded = null;
     for (let guard = 0; guard < 6 && wrap; guard += 1) {
@@ -588,13 +695,16 @@ var CustomImportScript = (() => {
     });
     const deepTexts = deep(s).filter((c) => isText(c) && norm(c.textContent));
     const firstText = deepTexts.find((c) => !(isUstaSans(c) && !cls(c, "cmp-text--alignment-center"))) || deepTexts[0];
-    const centred = !!firstText && cls(firstText, "cmp-text--alignment-center") || out.length && out[0].styles.includes("center") && !out[0].styles.includes("narrow-12");
+    const ownLeft = s.hasAttribute("data-loose-run") && !!firstText && /^(left|start)$/.test(firstText.getAttribute("data-align") || "");
+    const centred = !!firstText && cls(firstText, "cmp-text--alignment-center") || !ownLeft && out.length && out[0].styles.includes("center") && !out[0].styles.includes("narrow-12");
+    const firstCopy = comps(s).find((c) => isText(c) && norm(c.textContent));
     const nodes = k ? k.emit(s, { document, pagePath }) : defaultContent(s, document, pagePath);
     const styles = [];
     if (centred && !(k && /^(hero|banner|video)/.test(k.name))) styles.push("center");
     if (k && typeof k.styles === "function") styles.push(...k.styles(s));
     const leadText = comps(s).find((c) => isText(c) && norm(c.textContent));
     if (!out.length && leadText && isUstaSans(leadText) && fontSize(leadText) === 64 && !(k && /^(hero|banner)/.test(k.name))) styles.push("heading-64");
+    if (!out.length && !themeOf(pagePath) && firstCopy && isUstaSans(firstCopy) && fontSize(firstCopy) === 80 && !(k && /^(hero|banner)/.test(k.name))) styles.push("heading-80");
     styles.push(...inset);
     const statement = deep(s).find((c) => c.hasAttribute("data-statement") && fontSize(c) === 32);
     if (statement) {
@@ -639,6 +749,38 @@ var CustomImportScript = (() => {
       name: "course-filter",
       match: (s) => !!s.querySelector(".v-course-list__top-filters-wrapper"),
       emit: (s, { document }) => [block(document, "Course Filter", [[""]])]
+    },
+    {
+      // certification fragments (learning-pathway: Development badge, Professional, Specialist,
+      // Master — collapsed course accordions) with the headings and intros between them, in
+      // source order: each fragment → Accordion (pathway / timeline, as on the results pages);
+      // the 80px section heading stays an h2 (the page title is the page's one h1); its
+      // Graphik Semibold intro → a bold Text Style run (as under a page title)
+      name: "certifications",
+      match: (s) => !!s.querySelector(".v-classification-accordion"),
+      emit: (s, { document, pagePath }) => {
+        const out = [];
+        comps(s).forEach((c) => {
+          if (kind(c) === "separator") return;
+          const acc = c.querySelector(".v-classification-accordion");
+          if (acc) {
+            out.push(certificationBlock(acc, document));
+            return;
+          }
+          if (isText(c)) {
+            textEls(c, document, { titleIntro: true }).forEach((k) => {
+              if (k.tagName !== "H1") {
+                out.push(k);
+                return;
+              }
+              const h2 = el(document, "h2");
+              h2.append(...k.childNodes);
+              out.push(h2);
+            });
+          } else if (isContainer(c)) out.push(...defaultContent(c, document, pagePath));
+        });
+        return out;
+      }
     },
     {
       // certification cost cards (Vue v-cost-card) → Cards (comparison): one row per tier
@@ -1035,6 +1177,47 @@ var CustomImportScript = (() => {
       emit: (s, { document }) => reparse(s.querySelector(".container--display--flex.container--align-items--center"), parse2, "Banner (blue)", document)
     },
     {
+      // the email-lead unsubscribe widget (Vue v-lead-unsubscribe, /settings/unsubscribe) →
+      // Unsubscribe: key | value rows (titles, subtitles, buttons, messages, error message, the
+      // leads Service URL). Vue replaces the element's props on mount, so onLoad copies them
+      // from the raw page HTML (data-unsubscribe-props / data-api-endpoint).
+      name: "lead-unsubscribe",
+      match: (s) => cls(s, "aem-lead-unsubscribe") || !!s.querySelector(".aem-lead-unsubscribe"),
+      emit: (s, { document }) => {
+        const host = cls(s, "aem-lead-unsubscribe") ? s : s.querySelector(".aem-lead-unsubscribe");
+        let props = {};
+        try {
+          props = JSON.parse(host.getAttribute("data-unsubscribe-props") || "{}");
+        } catch (e) {
+          props = {};
+        }
+        const api = host.getAttribute("data-api-endpoint") || "";
+        const rich = (html) => {
+          const box = el(document, "div", html || "");
+          box.querySelectorAll("a[href]").forEach((a) => {
+            const m = a.getAttribute("href").match(/^(?:https?:\/\/(?:www\.)?ustacoaching\.com)?(?:\/content\/coaching)?(\/(?:en|es)\/[^?#]*?)\.html([?#].*)?$/);
+            if (m) a.setAttribute("href", m[1] + (m[2] || ""));
+            a.removeAttribute("target");
+          });
+          const ps = [...box.children].filter((c) => c.tagName === "P" && norm(c.textContent));
+          return ps.length ? ps : [para(document, norm(box.textContent))];
+        };
+        const rows = [
+          ["Unsubscribed title", props["unsubscribed-title"]],
+          ["Unsubscribed subtitle", props["unsubscribed-subtitle"]],
+          ["Unsubscribed button", props["unsubscribed-button-label"]],
+          ["Unsubscribed message", rich(props["unsubscribed-message"])],
+          ["Subscribed title", props["subscribed-title"]],
+          ["Subscribed subtitle", props["subscribed-subtitle"]],
+          ["Subscribed button", props["subscribed-button-label"]],
+          ["Subscribed message", rich(props["subscribed-message"])],
+          ["Error message", norm(el(document, "div", props["error-message"] || "").textContent)],
+          ["Service", api ? `${api.replace(/\/+$/, "")}/customers/subscriptions/leads` : ""]
+        ].filter(([, v]) => v && (!Array.isArray(v) || v.length));
+        return [block(document, "Unsubscribe", rows)];
+      }
+    },
+    {
       // the centred hero (workshops "Our Core Workshops"): background photo panel, a centred
       // USTA Sans title (lime second line) and one CTA → Hero (default): row 1 the photo, row 2
       // the title + CTA link | the phone-only logo (the source's mobile-only image, kept by
@@ -1082,6 +1265,23 @@ var CustomImportScript = (() => {
         const c = comps(s).find(isImage);
         const i = imageEl(c, document);
         return i ? [block(document, `Image (${cropOptions(c).join(", ")})`, [[i]])] : [];
+      }
+    },
+    {
+      // an embedded Formstack form (flag-profile: `.cmp-embed .formstack` iframe) → the copy before
+      // it as default content + `Form` pointing at the form's DA sheet (the EDS form engine renders
+      // the sheet; the Formstack form name → sheet path below). Unknown forms stay unmatched.
+      name: "formstack-form",
+      match: (s) => {
+        const f = s.querySelector('.cmp-embed .formstack iframe[src*="formstack.com/forms/"]');
+        return !!f && !!FORMSTACK_SHEETS[(f.getAttribute("src").match(/\/forms\/([\w-]+)/) || [])[1]];
+      },
+      emit: (s, { document, pagePath }) => {
+        const name = s.querySelector(".cmp-embed .formstack iframe").getAttribute("src").match(/\/forms\/([\w-]+)/)[1];
+        const a = el(document, "a");
+        a.href = FORMSTACK_SHEETS[name];
+        a.textContent = FORMSTACK_SHEETS[name];
+        return [...defaultContent(s, document, pagePath), block(document, "Form", [[a]])];
       }
     },
     {
@@ -1143,7 +1343,8 @@ var CustomImportScript = (() => {
         const panelX = Number(s.querySelector(".cmp-container[data-desktop-background-image]").getAttribute("data-x") || 0);
         const firstCopy = deep(s).find((c) => isText(c) && norm(c.textContent));
         const wide = !title && !!firstCopy && Number(firstCopy.getAttribute("data-x") || 0) - panelX < 48;
-        const opts = [...title ? ["title"] : [], ...wide ? ["wide"] : []];
+        const centered = deep(s).some((c) => isText(c) && !!c.querySelector("h1") && cls(c, "cmp-text--alignment-center"));
+        const opts = [...title ? ["title"] : [], ...wide ? ["wide"] : [], ...centered ? ["centered"] : []];
         return [block(document, opts.length ? `Hero (content, ${opts.join(", ")})` : "Hero (content)", [[img], [content]])];
       }
     },
@@ -1317,6 +1518,9 @@ var CustomImportScript = (() => {
           p.append(a);
           msg.push(p);
         }
+        const beside = [];
+        comps(s).filter((c) => isContainer(c) && !c.querySelector(".embed")).forEach((c) => deep(c).filter((t) => isText(t) && norm(t.textContent)).forEach((t) => beside.push(...textEls(t, document))));
+        if (beside.length) return [block(document, "Video (split)", [[beside], [msg]])];
         return [block(document, "Video", [[title], [msg]])];
       }
     },
@@ -1437,7 +1641,7 @@ var CustomImportScript = (() => {
     {
       // a rounded colour panel holding only heading / copy / one CTA → centred banner
       name: "banner-centered",
-      match: (s) => (/border-radius--top-left-outer/.test(s.className) || s.hasAttribute("data-faq-band")) && !!s.getAttribute("data-bg") && !comps(s).some(isImage) && comps(s).filter(isButton).length === 1,
+      match: (s) => (/border-radius--top-left-outer/.test(s.className) || s.hasAttribute("data-faq-band") || s.getAttribute("data-bg") === "blue" && /container--border-radius--top-left\b/.test(s.className) && comps(s).every((c) => isText(c) || isButton(c) || kind(c) === "separator")) && !!s.getAttribute("data-bg") && !comps(s).some(isImage) && comps(s).filter(isButton).length === 1,
       // (or the colour band split off after an FAQ accordion — prepareSections)
       emit: (s, { document, pagePath }) => {
         const list = comps(s);
@@ -1640,9 +1844,10 @@ var CustomImportScript = (() => {
     {
       // testimonial cards (`container--inner-full-height`, italic quote + name + role)
       name: "cards-quote",
-      match: (s) => [...s.querySelectorAll(".container--inner-full-height")].filter((c) => c.querySelector("i, em")).length >= 2,
+      // (quote cards: `container--inner-full-height` cards, or grey-outlined ones — inclusion summit)
+      match: (s) => quoteCards(s).length >= 2,
       emit: (s, { document }) => {
-        const quotes = [...s.querySelectorAll(".container--inner-full-height")].filter((c) => c.querySelector("i, em"));
+        const quotes = quoteCards(s);
         const lead = [];
         comps(s).forEach((c) => {
           if (isText(c) && !quotes.some((q) => q.contains(c))) lead.push(...textEls(c, document));
@@ -1661,7 +1866,7 @@ var CustomImportScript = (() => {
       // one): heading + copy on the left, ONE CTA in its own column at the right ("Bring a USTA
       // Coaching Workshop to Your Facility") → Banner (stacked[, blue])
       name: "banner-stacked-colour",
-      match: (s) => /container--border-radius--top-left\b/.test(s.className) && s.getAttribute("data-bg") === "blue" && !deep(s).some(isImage) && !deep(s).some(isListRow) && deep(s).filter(isButton).length === 1 && comps(s).some((c) => isContainer(c) && components(c).some(isText) && !components(c).some(isButton)),
+      match: (s) => /container--border-radius--top-left\b/.test(s.className) && ["blue", "lime"].includes(s.getAttribute("data-bg")) && !deep(s).some(isImage) && !deep(s).some(isListRow) && deep(s).filter(isButton).length === 1 && comps(s).some((c) => isContainer(c) && components(c).some(isText) && !components(c).some(isButton)),
       emit: (s, { document, pagePath }) => {
         const cell = [];
         deep(s).filter(isText).forEach((t, i) => textEls(t, document, { headingLevel: i === 0 ? 2 : 0 }).forEach((k) => {
@@ -1669,7 +1874,7 @@ var CustomImportScript = (() => {
           cell.push(k);
         }));
         const b = buttonEl(deep(s).find(isButton), document, pagePath);
-        return [block(document, "Banner (stacked, blue)", [[cell, b ? b.querySelector("a") : ""]])];
+        return [block(document, s.getAttribute("data-bg") === "lime" ? "Banner (stacked)" : "Banner (stacked, blue)", [[cell, b ? b.querySelector("a") : ""]])];
       }
     },
     {
@@ -1755,7 +1960,8 @@ var CustomImportScript = (() => {
         const img = imageEl(imgC, document);
         const imgFirst = Number(imgC.getAttribute("data-x") || 0) < Number((d.find((c) => c !== imgC) || imgC).getAttribute("data-x") || 0);
         const cells = imgFirst ? [img, textCell] : [textCell, img];
-        return [block(document, "Columns", [cells])];
+        const crop = cropOptions(imgC);
+        return [block(document, crop.length ? `Columns (${crop.join(", ")})` : "Columns", [cells])];
       }
     }
   ];
@@ -1780,8 +1986,51 @@ var CustomImportScript = (() => {
       c.className = c.className.replace(/aem-GridColumn--default--hide/g, "aem-GridColumn--default--phone-only");
     });
   }
+  function splitClauseNumbers(out, document) {
+    const blank = (n) => n.nodeType === 3 && !n.textContent.trim();
+    out.querySelectorAll("strong, b").forEach((strong) => {
+      const kids = [...strong.childNodes];
+      let i = 0;
+      while (i < kids.length && (kids[i].nodeName === "BR" || blank(kids[i]))) i += 1;
+      const t = kids[i];
+      const next = kids.slice(i + 1).find((n) => !blank(n));
+      if (!t || t.nodeType !== 3 || !next || next.nodeName !== "U") return;
+      const m = t.textContent.match(/^\s*(\d{1,2}|[A-Z])\.\s*$/);
+      if (!m) return;
+      let prev = strong.previousSibling;
+      while (prev && blank(prev)) prev = prev.previousSibling;
+      const brInside = kids.slice(0, i).some((n) => n.nodeName === "BR");
+      if (prev && prev.nodeName !== "BR" && !brInside) return;
+      kids.slice(0, i).forEach((n) => strong.before(n));
+      t.remove();
+      while (strong.firstChild && blank(strong.firstChild)) strong.firstChild.remove();
+      const num = el(document, strong.tagName.toLowerCase());
+      num.textContent = `${m[1]}.`;
+      strong.before(num, document.createTextNode(" "));
+    });
+  }
   var import_landing_page_v1_default = {
     onLoad: ({ document }) => {
+      const unsub = document.querySelector(".aem-lead-unsubscribe");
+      if (unsub) {
+        try {
+          const xhr = new (document.defaultView || window).XMLHttpRequest();
+          xhr.open("GET", document.location.href.split("#")[0], false);
+          xhr.send();
+          const raw = new DOMParser().parseFromString(xhr.responseText, "text/html");
+          const v = raw.querySelector("v-lead-unsubscribe");
+          if (v) {
+            const o = {};
+            [...v.attributes].forEach((x) => {
+              o[x.name] = x.value;
+            });
+            unsub.setAttribute("data-unsubscribe-props", JSON.stringify(o));
+          }
+          const api = (xhr.responseText.match(/"apiEndpoint"\s*:\s*"(https:\/\/[^"]+)"/) || [])[1];
+          if (api) unsub.setAttribute("data-api-endpoint", api);
+        } catch (e) {
+        }
+      }
       if (document.querySelector(".aem-person-card")) {
         try {
           const xhr = new (document.defaultView || window).XMLHttpRequest();
@@ -1801,6 +2050,10 @@ var CustomImportScript = (() => {
         const host = q.closest(".text");
         if (q.getBoundingClientRect().height === 0 && host && host.getBoundingClientRect().height > 0) q.setAttribute("data-collapsed", "");
         q.textContent = BLANK;
+      });
+      document.querySelectorAll(".text").forEach((t) => {
+        const q = t.querySelector(".cmp-text > :not(.cmp-text__icon)");
+        if (q) t.setAttribute("data-align", getComputedStyle(q).textAlign);
       });
       document.querySelectorAll(".aem-GridColumn, .cmp-container, .container").forEach((e) => {
         const r = e.getBoundingClientRect();
@@ -1860,6 +2113,7 @@ var CustomImportScript = (() => {
         });
       });
       finalizeOutput(out, document);
+      if (theme === "terms") splitClauseNumbers(out, document);
       out.querySelectorAll('a[href^="/content/dam/"]').forEach((a) => {
         a.setAttribute("href", `${BASE}${a.getAttribute("href")}`);
       });
@@ -1953,6 +2207,7 @@ var CustomImportScript = (() => {
   var ECL = "education-center-locations";
   var MB = "membership-benefits";
   var AB = "about";
+  var UN = "unsubscribe";
   var SAMPLES = {
     image: {
       page: CO,
@@ -2145,6 +2400,12 @@ var CustomImportScript = (() => {
       title: "Text Style (Bar)",
       intro: 'A group heading on a white bar (<code>text style (bar)</code> around the heading): white, radius 20, 8px padding, 8px (12px from 768) inside the grid column; Graphik Semibold 24/32 black, \u22120.03em, centred. Source: about "Executive Leadership" / "USTA Coaching Board Members".',
       examples: [{ anchor: "Executive Leadership", pick: "Text Style" }]
+    },
+    unsubscribe: {
+      page: UN,
+      title: "Unsubscribe",
+      intro: "The email-lead unsubscribe page (<code>unsubscribe</code>; key | value rows, labels case-insensitive: <code>Unsubscribed title</code> / <code>subtitle</code> / <code>button</code> / <code>message</code>, <code>Subscribed title</code> / <code>subtitle</code> / <code>button</code> / <code>message</code>, <code>Error message</code>, <code>Service</code> = the leads API, https only). Opened from a subscription email with <code>?leadId=\u2026&amp;origin=\u2026</code> it unsubscribes the lead on load (POST <em>Service</em>/unsubscribe) and shows the <strong>Unsubscribed</strong> state (centred USTA Sans title, green panel with the subtitle and the button, the message below); the button resubscribes (PUT <em>Service</em>/resubscribe) and shows the <strong>Subscribed</strong> state, whose button unsubscribes again. Without a leadId, or when a request fails, only the <strong>Error message</strong> shows \u2014 as on this sample page. In the messages, <code>(leadId)</code> (text or link) is replaced by the leadId (e.g. the UPDATE MY INTERESTS link). Opening this page with a <code>leadId</code> calls the real service.",
+      examples: [{ anchor: "Something went wrong, please try again.", pick: "Unsubscribe" }]
     }
   };
   var hr = (document) => document.createElement("hr");

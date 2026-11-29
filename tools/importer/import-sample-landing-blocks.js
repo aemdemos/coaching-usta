@@ -22,6 +22,7 @@ const CT = 'coachtennis';
 const ECL = 'education-center-locations';
 const MB = 'membership-benefits';
 const AB = 'about';
+const UN = 'unsubscribe';
 
 const SAMPLES = {
   image: {
@@ -215,6 +216,12 @@ const SAMPLES = {
     title: 'Text Style (Bar)',
     intro: 'A group heading on a white bar (<code>text style (bar)</code> around the heading): white, radius 20, 8px padding, 8px (12px from 768) inside the grid column; Graphik Semibold 24/32 black, −0.03em, centred. Source: about "Executive Leadership" / "USTA Coaching Board Members".',
     examples: [{ anchor: 'Executive Leadership', pick: 'Text Style' }],
+  },
+  unsubscribe: {
+    page: UN,
+    title: 'Unsubscribe',
+    intro: 'The email-lead unsubscribe page (<code>unsubscribe</code>; key | value rows, labels case-insensitive: <code>Unsubscribed title</code> / <code>subtitle</code> / <code>button</code> / <code>message</code>, <code>Subscribed title</code> / <code>subtitle</code> / <code>button</code> / <code>message</code>, <code>Error message</code>, <code>Service</code> = the leads API, https only). Opened from a subscription email with <code>?leadId=…&amp;origin=…</code> it unsubscribes the lead on load (POST <em>Service</em>/unsubscribe) and shows the <strong>Unsubscribed</strong> state (centred USTA Sans title, green panel with the subtitle and the button, the message below); the button resubscribes (PUT <em>Service</em>/resubscribe) and shows the <strong>Subscribed</strong> state, whose button unsubscribes again. Without a leadId, or when a request fails, only the <strong>Error message</strong> shows — as on this sample page. In the messages, <code>(leadId)</code> (text or link) is replaced by the leadId (e.g. the UPDATE MY INTERESTS link). Opening this page with a <code>leadId</code> calls the real service.',
+    examples: [{ anchor: 'Something went wrong, please try again.', pick: 'Unsubscribe' }],
   },
 };
 
