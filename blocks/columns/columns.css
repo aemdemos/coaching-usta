@@ -54,37 +54,12 @@
   margin: 0;
 }
 
-/* `media-first` option — `columns (media-first)`: the image column stacks ABOVE the
-   text below 1024 (Inclusion Summit "Build the game for everyone": the source phone
-   copy puts the photo first); side by side from 1024 in authored order. */
-.columns.block.media-first:not(.media, .feature, .quote, .events, .profile, .article, .list, .embed, .text, .promo, .grid, .checklist, .cta, .photos) > div > .columns-img-col {
-  order: -1;
-}
-
-/* a crop preset (`landscape-3` …) applies from 768 only: the source's phone copy of
-   this row has no aspect preset, so phones show the image at its own shape
-   (Inclusion Summit 343x228 @375). `auto <ratio>`: the image's own width / height ratio
-   (columns.js sets --img-ratio from its attributes) holds the box until the lazy image
-   loads — a bare `auto` dropped the attribute ratio, the box was 0px tall, and the text
-   and the next sections jumped 229px when the photo arrived (CLS 0.21 + 0.05 @375). */
-.columns.block:not(.media, .feature, .quote, .events, .profile, .article, .list, .embed, .text, .promo, .grid, .checklist, .cta, .photos) > div > .columns-img-col img {
-  aspect-ratio: auto var(--img-ratio);
-}
-
-/* `no-separator` option: the heading's text component is followed directly by the
-   copy (24px = 12 + 12 insets) — no 42px separator (Inclusion Summit) */
-.columns.block.no-separator:not(.media, .feature, .quote, .events, .profile, .article, .list, .embed, .text, .promo, .grid, .checklist, .cta, .photos) > div > div > :is(h2, h3) {
-  margin-bottom: 24px;
-}
-
 @media (width >= 768px) {
   .columns.block:not(.media, .feature, .quote, .events, .profile, .article, .list, .embed, .text, .promo, .grid, .checklist, .cta, .photos) { margin-inline: -12px; }
 
   .columns.block:not(.media, .feature, .quote, .events, .profile, .article, .list, .embed, .text, .promo, .grid, .checklist, .cta, .photos) > div > div { padding: 16px; }
 
   .columns.block:not(.media, .feature, .quote, .events, .profile, .article, .list, .embed, .text, .promo, .grid, .checklist, .cta, .photos) > div > .columns-img-col { padding: 12px; }
-
-  .columns.block:is(.landscape, .landscape-2, .landscape-3, .portrait, .portrait-2):not(.media, .feature, .quote, .events, .profile, .article, .list, .embed, .text, .promo, .grid, .checklist, .cta, .photos) > div > .columns-img-col img { aspect-ratio: var(--image-crop); }
 }
 
 @media (width >= 1024px) {
@@ -96,8 +71,6 @@
   .columns.block:not(.media, .feature, .quote, .events, .profile, .article, .list, .embed, .text, .promo, .grid, .checklist, .cta, .photos) > div > div { flex: 0 0 calc(50% - 6px); }
 
   .columns.block:not(.media, .feature, .quote, .events, .profile, .article, .list, .embed, .text, .promo, .grid, .checklist, .cta, .photos) > div > .columns-img-col { flex: 0 0 calc(50% + 6px); }
-
-  .columns.block.media-first:not(.media, .feature, .quote, .events, .profile, .article, .list, .embed, .text, .promo, .grid, .checklist, .cta, .photos) > div > .columns-img-col { order: 0; }
 }
 
 @media (width >= 1280px) {

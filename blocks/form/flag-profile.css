@@ -59,7 +59,13 @@
 /* Wrapper — the shared page container (1536 cap, gutters 16 → 40 → 48 → 64; the
    landing template zeroes the section padding and gutters every `.section > div`),
    not the subscribe 1200/1216 content box. The source rule sits 20px under the
-   intro column (the template's 42px block separator is for headings/blocks). */
+   intro column (the template's 42px block separator is for headings/blocks).
+   (The form's section — the one after the page title + intro sections — has no side padding
+   of its own: subscribe.css's form band gutters (16 → 112px) are for the home signup form.) */
+main .section.form-container:has(.flag-profile-heading) {
+  padding-inline: 0;
+}
+
 main .section.form-container div.form-wrapper:has(.flag-profile-heading) {
   --text-block-gap: 20px;
 

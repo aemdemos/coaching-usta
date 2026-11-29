@@ -288,26 +288,24 @@ body.landing-page main > .section:first-child {
   padding: 24px 0 0;
 }
 
-/* text-style intros are text components: they span the column insets like the blocks
-   (text-style.css turns the outset into the block's margins, with its narrow-N spans) */
+/* text-style intros are text components: they span the column insets like the blocks */
 body.landing-page main .text-style.block {
-  --text-style-outset: 8px;
+  margin-inline: -8px;
 }
 
-@media (width >= 768px) {
-  body.landing-page main .text-style.block { --text-style-outset: 12px; }
-}
-
-/* … except under a page title on the 36px preset (fellowship): that intro sits in the
-   source's title container (8 / 12px gutter padding), one inset further in (flag-profile's
-   intro under its `heading-80` title sits on the plain grid, as above) */
-body.landing-page main > .section.spacing-36:has(> .default-content-wrapper > h1) > .text-style-wrapper > .text-style.block {
-  --text-style-outset: 0px;
+/* … except under a page title (fellowship): that intro sits in the source's title
+   container (8 / 12px gutter padding), one inset further in */
+body.landing-page main > .section:has(> .default-content-wrapper > h1) > .text-style-wrapper > .text-style.block {
+  margin-inline: 0;
 }
 
 body.landing-page main > .section.cards-container > .text-style-wrapper {
   max-width: none;
   padding-inline: 0;
+}
+
+@media (width >= 768px) {
+  body.landing-page main .text-style.block { margin-inline: -12px; }
 }
 
 /* the source puts a 42px separator between a section's heading/intro and the block
@@ -497,16 +495,15 @@ body.landing-page main .cards.media:not(.stacked) .cards-media-body {
    right under the hero on coaching-community): measured vs source — 25px (33 from 768)
    under the hero, and the next section's heading 45 / 65 / 81 / 105px (768 / 1024 /
    1280) below the band, i.e. a bottom padding of 24 / 36 / 36 / 44 before the next
-   section's own top padding (the Inclusion Summit's `lime` band sits on the standard 52px
-   preset) */
-body.landing-page main > .section.banner-container:has(.banner.stacked:not(.lime)) { padding: 25px 0 24px; }
+   section's own top padding */
+body.landing-page main > .section.banner-container:has(.banner.stacked) { padding: 25px 0 24px; }
 
 @media (width >= 768px) {
-  body.landing-page main > .section.banner-container:has(.banner.stacked:not(.lime)) { padding: 33px 0 36px; }
+  body.landing-page main > .section.banner-container:has(.banner.stacked) { padding: 33px 0 36px; }
 }
 
 @media (width >= 1280px) {
-  body.landing-page main > .section.banner-container:has(.banner.stacked:not(.lime)) { padding-bottom: 44px; }
+  body.landing-page main > .section.banner-container:has(.banner.stacked) { padding-bottom: 44px; }
 }
 
 /* copy / display headings that sit INSIDE the source's outer-gutter wrapper (coaching-workshops:
@@ -709,23 +706,25 @@ body.landing-page main .default-content-wrapper > h1 + p:has(> picture) img {
 /* bold runs in landing copy = the source's synthesized bold of Graphik Regular (a <b> on a
    weight-normal face; the "Synth" face in fonts.css reproduces it — fellowship intro, the
    FAQs page's questions in the accordion answers) */
-body.landing-page main :is(.default-content-wrapper, .text-style, .accordion.accordion-default .accordion-item-body) strong:not(.semibold) {
+body.landing-page main :is(.default-content-wrapper, .text-style, .accordion.accordion-default .accordion-item-body) strong {
   font-family: "Graphik Regular Synth", "Graphik Regular Fallback", tahoma, arial, sans-serif;
 }
 
 /* … but a Text Style paragraph set entirely in bold (landing-page.js marks it) is the
-   source's Graphik Semibold text component (`text--font-family--graphic-semibold`:
-   learning-pathway lead, results pathway intros); normal tracking — the source's
-   `text--letter-spacing--narrow` is the block's `tracking-narrow` option */
+   source's Graphik Semibold text component (results pathway intros) */
 body.landing-page main .text-style strong.semibold {
   font-family: "Graphik Semibold", "Graphik Semibold Fallback", tahoma, arial, sans-serif;
   font-weight: 400;
+  letter-spacing: -0.03em; /* source `text--letter-spacing--narrow` */
 }
 
-/* (the intro in a page-title container on the 36px preset — fellowship — is a <b> run on
-   the Regular face: synthesized bold, even when it is the whole paragraph) */
-body.landing-page main > .section.spacing-36:has(> .default-content-wrapper > h1) > .text-style-wrapper strong.semibold {
-  font-family: "Graphik Regular Synth", "Graphik Regular Fallback", tahoma, arial, sans-serif;
+/* (the Graphik Semibold intro section right under a `heading-80` title — flag-profile: the
+   source's `text--font-family--graphic-semibold` with normal tracking, no
+   `--letter-spacing--narrow`; the section classes also lift it over the synthesized-bold rule
+   above, whose :is() list outranks the plain `strong.semibold` rule) */
+body.landing-page main > .section.heading-80 + .section .text-style strong.semibold {
+  font-family: "Graphik Semibold", "Graphik Semibold Fallback", tahoma, arial, sans-serif;
+  letter-spacing: normal;
 }
 
 /* links in a text-style intro are text-component links: the text colour, underlined */
@@ -861,25 +860,11 @@ body.landing-page main > .section:has(> .columns-wrapper > .columns.media) + .se
   margin-top: 12px;
 }
 
-/* Inclusion Summit: the media rows (Columns (media-first), Video (split)) and the quote
-   cards sit in containers with only the 52px preset ABOVE them — no section gap below; the
-   quotes are followed by the source's 96px separator preset (8 → 84 @1024 → 96 @1280)
-   before the flush spotlight banner — less the 4 / 4 / 12 / 28px by which the source's
-   full-height cards run past their container into it: card → panel 16 / 24 / 108 / 120px */
-body.landing-page main > .section:is(:has(> .columns-wrapper > .columns.media-first), :has(> .video-wrapper > .video.split)) {
+/* Inclusion Summit: the split video row (Video (split)) sits in a container with only the
+   52px preset ABOVE it — no section gap below (PR #54; its Columns (media-first) and
+   spotlight `flush` rules are not taken — those options are not used) */
+body.landing-page main > .section:has(> .video-wrapper > .video.split) {
   padding-bottom: 0;
-}
-
-body.landing-page main > .section:has(> .cards-wrapper > .cards.quote):has(+ .section .banner.spotlight.flush) {
-  padding-bottom: 4px;
-}
-
-@media (width >= 1024px) {
-  body.landing-page main > .section:has(> .cards-wrapper > .cards.quote):has(+ .section .banner.spotlight.flush) { padding-bottom: 72px; }
-}
-
-@media (width >= 1280px) {
-  body.landing-page main > .section:has(> .cards-wrapper > .cards.quote):has(+ .section .banner.spotlight.flush) { padding-bottom: 68px; }
 }
 
 /* the package tiers fragment → the events banner fragment (learning-pathway, courses): the
