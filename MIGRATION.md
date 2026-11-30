@@ -6960,3 +6960,11 @@ section variant for "READY TO APPLY?"; why no gap between sections. Answers + ch
   `… .prosemirror-editor:has(p) + .prosemirror-editor p`. no-descending-specificity is disabled locally around the
   twins and the three block-image crop rules (different targets). Analyzer 0 findings; Gallagher Pro / home /
   coach-mentorship identical at 5 widths; lint 0 errors.
+- 2026-11-30 (user request): **learning-pathway/usta-coaching-equivalency-application PLACED** at
+  `content/en/home/learning-pathway/usta-coaching-equivalency-application.plain.html` (the final import; image in
+  media-da/en/home/learning-pathway/usta-coaching-equivalency-application/, PDF link → the published courses copy) =
+  the drafts/meet copy apart from the image folder; renders identically (27/27 boxes at 5 widths); overflow ✓ ·
+  typography ✓ · a11y ✓. Local only — not uploaded to DA, not previewed.
+- 2026-11-30 (user request): the code repo's `drafts/` folder deleted (3 static samples from 2026-11-25 —
+  drafts/block-samples/{accordion-base, accordion, discussion-boards}.plain.html; nothing in the code referenced them).
+  Content drafts (content/drafts/…) untouched.
