@@ -24,6 +24,7 @@ import {
   setConstraints,
   setPlaceholder,
   stripTags,
+  sanitizeHTML,
   createRadioOrCheckbox,
   createInput,
 } from './util.js';
@@ -117,9 +118,13 @@ function createRadioOrCheckboxGroup(fd) {
 const BLOCK_LEVEL_TAGS = /<(p|ul|ol|h[1-6]|hr)\b/i;
 
 function createPlainText(fd) {
-  const hasBlockMarkup = fd.richText && BLOCK_LEVEL_TAGS.test(fd.value);
+  const isFragment = Boolean(fd.properties?.fragment);
+  const hasBlockMarkup = (fd.richText || isFragment) && BLOCK_LEVEL_TAGS.test(fd.value);
   const paragraph = document.createElement(hasBlockMarkup ? 'div' : 'p');
-  if (fd.richText) {
+  if (isFragment) {
+    // document-authored text (Type `fragment`): strict allow-list, section divs unwrapped
+    paragraph.replaceChildren(sanitizeHTML(fd.value));
+  } else if (fd.richText) {
     paragraph.innerHTML = stripTags(fd.value);
   } else {
     paragraph.textContent = fd.value;
@@ -315,9 +320,43 @@ function renderField(fd) {
   return field;
 }
 
+// Local review: pages served from the dev server's /content/ folder read documents from
+// there first (the bare path proxies the remote preview), like loadFragment.
+async function fetchLocalFirst(url) {
+  const { origin, pathname, search } = new URL(url, window.location.href);
+  const local = origin === window.location.origin
+    && window.location.pathname.startsWith('/content/') && !pathname.startsWith('/content/');
+  const resp = local ? await fetch(`/content${pathname}${search}`).catch(() => null) : null;
+  return resp?.ok ? resp : fetch(url);
+}
+
+/**
+ * The text of a Type `fragment` row: the authored document's `.plain.html`.
+ * @param {string} path document path, e.g. /fragments/forms/subscribe-legal
+ * @returns {Promise<string>} its HTML, or '' when the path is invalid or missing
+ */
+async function fetchFragmentHTML(path) {
+  const clean = (path || '').replace(/(\.plain)?\.html$/, '');
+  if (!clean.startsWith('/') || clean.startsWith('//')) return '';
+  try {
+    const resp = await fetchLocalFirst(`${clean}.plain.html`);
+    return resp.ok ? (await resp.text()).trim() : '';
+  } catch {
+    return '';
+  }
+}
+
 export async function generateFormRendition(panel, container, formId, getItems = (p) => p?.items) {
   const items = getItems(panel) || [];
   const promises = items.map(async (field) => {
+    if (field.properties?.fragment) {
+      field.value = await fetchFragmentHTML(field.properties.fragment);
+      if (!field.value) {
+        // eslint-disable-next-line no-console
+        console.warn('form: fragment not found, row skipped', field.properties.fragment);
+        return null;
+      }
+    }
     field.value = field.value ?? '';
     const { fieldType } = field;
     if (fieldType === 'captcha') {

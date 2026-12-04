@@ -130,6 +130,20 @@ function handleFranklinSpecialCases(item) {
   }
 }
 
+/**
+ * Type `fragment`: read-only rich text (legal copy, disclaimers) authored in a normal
+ * document instead of as HTML in a sheet cell. The row's Value (or Label) is the
+ * document path, e.g. `/fragments/forms/subscribe-legal`; form.js loads it at render.
+ * Runs after the plain-text special case, which has already moved Label into value.
+ */
+function handleFragment(item, isFragment) {
+  if (!isFragment) return;
+  item.properties = item.properties || {};
+  item.properties.fragment = (item.value || '').trim();
+  item.value = '';
+  item.label = null;
+}
+
 function initField() {
   return {
     constraintMessages: {
@@ -209,6 +223,7 @@ export default class DocBasedFormToAF {
     ['checkbox-group', 'checkbox-group'],
     ['plain-text', 'plain-text'],
     ['plaintext', 'plain-text'],
+    ['fragment', 'plain-text'],
     ['checkbox', 'checkbox'],
     ['textarea', 'multiline-input'],
     ['text-area', 'multiline-input'],
@@ -297,12 +312,15 @@ export default class DocBasedFormToAF {
      * @returns
      */
   #handleField(field) {
+    const isFragment = field.fieldType === 'fragment';
+    if (isFragment && !field[':type']) field[':type'] = 'plain-text';
     this.#transformFieldType(field);
     transformFlatToHierarchy(field);
     handleCheckboxAndRadio(field);
     handleMultiValues(field, 'enum');
     handleMultiValues(field, 'enumNames');
     handleFranklinSpecialCases(field);
+    handleFragment(field, isFragment);
     handleSpecialButtons(field);
     return field;
   }
